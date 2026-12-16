@@ -1,9 +1,16 @@
 """Unit tests for Android Connector core logic."""
 
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
-from android_connector.adb import check_system_dependencies, parse_adb_devices
+from android_connector.adb import (
+    check_system_dependencies,
+    get_connected_devices,
+    parse_adb_devices,
+    run_adb,
+    scrcpy_version,
+)
 from android_connector.config import (
     DEFAULT_CONFIG,
     build_scrcpy_args,
@@ -89,6 +96,33 @@ def test_build_scrcpy_args_profiles_and_flags():
     assert "--max-fps=30" in args_light
 
 
+def test_build_scrcpy_args_keep_awake_fallback_for_old_scrcpy():
+    args = build_scrcpy_args(
+        serial="ABC123", keep_awake=True, supports_screen_off_timeout=False
+    )
+    assert "--stay-awake" in args
+    assert "--screen-off-timeout=3600" not in args
+
+    args_modern = build_scrcpy_args(serial="ABC123", keep_awake=True)
+    assert "--screen-off-timeout=3600" in args_modern
+    assert "--stay-awake" not in args_modern
+
+
+def test_scrcpy_version_parsing():
+    with patch("subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="scrcpy 2.4\nhttps://github.com/Genymobile/scrcpy\n", stderr=""
+        )
+        assert scrcpy_version() == (2, 4)
+
+    with patch("subprocess.run", side_effect=FileNotFoundError):
+        assert scrcpy_version() is None
+
+    with patch("subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="err")
+        assert scrcpy_version() is None
+
+
 def test_parse_adb_devices():
     sample = (
         "List of devices attached\n"
@@ -99,6 +133,56 @@ def test_parse_adb_devices():
         "\n"
     )
     assert parse_adb_devices(sample) == ["R58M1234567", "192.168.1.50:5555"]
+
+
+def test_run_adb_success():
+    with patch("subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="connected to 1.2.3.4:5555\n", stderr=""
+        )
+        code, out = run_adb(["connect", "1.2.3.4:5555"])
+    assert code == 0
+    assert "connected to" in out
+    mock_run.assert_called_once()
+    called_args = mock_run.call_args[0][0]
+    assert called_args[0] == "adb"
+    assert called_args[1:] == ["connect", "1.2.3.4:5555"]
+
+
+def test_run_adb_merges_stdout_and_stderr():
+    with patch("subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="out-part", stderr="err-part"
+        )
+        code, out = run_adb(["devices"])
+    assert code == 1
+    assert "out-part" in out
+    assert "err-part" in out
+
+
+def test_run_adb_timeout():
+    with patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="adb", timeout=8)):
+        code, out = run_adb(["devices"], timeout=8)
+    assert code == 1
+    assert "timed out" in out.lower()
+
+
+def test_run_adb_missing_binary():
+    with patch("subprocess.run", side_effect=FileNotFoundError):
+        code, out = run_adb(["devices"])
+    assert code == 1
+    assert "not found" in out.lower()
+
+
+def test_get_connected_devices_returns_parsed_serials():
+    adb_output = "List of devices attached\nR58M1234567\tdevice\n10.0.0.5:5555\toffline\n"
+    with patch("android_connector.adb.run_adb", return_value=(0, adb_output)):
+        assert get_connected_devices() == ["R58M1234567"]
+
+
+def test_get_connected_devices_on_adb_failure():
+    with patch("android_connector.adb.run_adb", return_value=(1, "daemon not running")):
+        assert get_connected_devices() == []
 
 
 def test_check_system_dependencies():

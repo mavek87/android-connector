@@ -1,5 +1,6 @@
-"""ADB and system dependency helpers."""
+"""ADB, scrcpy, and system dependency helpers."""
 
+import re
 import shutil
 import subprocess
 
@@ -37,6 +38,23 @@ def parse_adb_devices(output: str) -> list[str]:
         if len(parts) >= 2 and parts[1] == "device":
             devices.append(parts[0])
     return devices
+
+
+def scrcpy_version() -> tuple[int, ...] | None:
+    """Return the installed scrcpy version as a tuple (e.g. (3, 1)), or None if unavailable."""
+    try:
+        res = subprocess.run(
+            ["scrcpy", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    match = re.search(r"(\d+)\.(\d+)", res.stdout)
+    if match:
+        return int(match.group(1)), int(match.group(2))
+    return None
 
 
 def get_connected_devices() -> list[str]:

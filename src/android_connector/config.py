@@ -26,6 +26,13 @@ PROFILES: list[tuple[str, str]] = [
     ("wifi_light", "Wi-Fi Light (1280px, 30 fps, 6 Mbps)"),
 ]
 
+# scrcpy CLI flags per quality profile
+PROFILE_ARGS: dict[str, list[str]] = {
+    "youtube_fhd": ["--max-size=1920", "--video-bit-rate=16M", "--max-fps=60"],
+    "native_max": ["--video-bit-rate=20M", "--max-fps=60"],
+    "wifi_light": ["--max-size=1280", "--video-bit-rate=6M", "--max-fps=30"],
+}
+
 
 def is_valid_port(port: str) -> bool:
     """Return True if port is a valid unprivileged TCP port (1024-65535)."""
@@ -62,6 +69,7 @@ def build_scrcpy_args(
     keep_awake: bool = True,
     always_on_top: bool = False,
     show_touches: bool = False,
+    supports_screen_off_timeout: bool = True,
 ) -> list[str]:
     """Build the CLI argument list for scrcpy."""
     args = [
@@ -70,18 +78,18 @@ def build_scrcpy_args(
         "--window-title=Android Screen",
     ]
 
-    if profile == "youtube_fhd":
-        args += ["--max-size=1920", "--video-bit-rate=16M", "--max-fps=60"]
-    elif profile == "native_max":
-        args += ["--video-bit-rate=20M", "--max-fps=60"]
-    elif profile == "wifi_light":
-        args += ["--max-size=1280", "--video-bit-rate=6M", "--max-fps=30"]
+    args += PROFILE_ARGS.get(profile, [])
 
     if not audio:
         args.append("--no-audio")
 
     if keep_awake:
-        args.append("--screen-off-timeout=3600")
+        if supports_screen_off_timeout:
+            args.append("--screen-off-timeout=3600")
+        else:
+            # scrcpy < 3.0 has no --screen-off-timeout; --stay-awake is the fallback
+            # (only effective while the device is plugged in / on AC power).
+            args.append("--stay-awake")
 
     if always_on_top:
         args.append("--always-on-top")

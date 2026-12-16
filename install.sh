@@ -15,8 +15,14 @@ fi
 echo "Installing android-connector via uv..."
 uv tool install --force "${SCRIPT_DIR}"
 
-mkdir -p "${APP_DIR}" "${ICON_DIR}"
+mkdir -p "${APP_DIR}" "${ICON_DIR}" "${HOME}/.local/share/icons/hicolor/48x48/apps"
 cp "${SCRIPT_DIR}/assets/android-connector.svg" "${ICON_DIR}/android-connector.svg"
+cp "${SCRIPT_DIR}/assets/android-connector.svg" "${HOME}/.local/share/icons/hicolor/48x48/apps/android-connector.svg"
+
+# Rebuild the icon cache so the new icon is picked up by GTK/Qt themes
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
+fi
 
 sed "s|@EXEC_PATH@|${BIN_PATH}|g" \
     "${SCRIPT_DIR}/assets/android-connector.desktop.in" \

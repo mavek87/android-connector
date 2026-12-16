@@ -19,13 +19,19 @@ A lightweight **PyQt6** desktop control panel and system tray controller for mir
 
 ## Prerequisites
 
-Make sure `adb`, `scrcpy` (`>= 2.0`), and [`uv`](https://docs.astral.sh/uv/) are installed on your Linux system:
+Make sure `adb`, `scrcpy` (**>= 3.0** recommended), and [`uv`](https://docs.astral.sh/uv/) are installed on your Linux system:
+
+> **scrcpy 3.0+** is required for the "Keep screen awake" feature to use `--screen-off-timeout`.
+> On older scrcpy (2.x, e.g. the apt package on Ubuntu 22.04/24.04) Android Connector automatically
+> falls back to `--stay-awake`, which only keeps the device awake while it is plugged in / on AC power.
 
 **Ubuntu / Debian:**
 ```bash
 sudo apt update
 sudo apt install scrcpy android-tools-adb
 ```
+
+> The apt `scrcpy` on Ubuntu 22.04/24.04 is 2.x — functional, but see the note above about `--stay-awake`.
 
 **Fedora:**
 ```bash
