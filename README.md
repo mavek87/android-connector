@@ -50,7 +50,7 @@ sudo pacman -S scrcpy android-tools
 Clone the repository and run the installer script (uses `uv tool install` and sets up the `.desktop` entry and application icon):
 
 ```bash
-git clone <your-repo-url> android-connector
+git clone https://github.com/mavek87/android-connector.git
 cd android-connector
 ./install.sh
 ```
