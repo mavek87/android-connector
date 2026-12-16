@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from android_connector.config import DEFAULT_PINNED_PORT, is_valid_port
-from android_connector.styles import HELP_HTML
+from android_connector.theme import load_resource
 
 
 class SettingsDialog(QDialog):
@@ -94,7 +94,7 @@ class HelpDialog(QDialog):
 
         layout = QVBoxLayout(self)
         browser = QTextBrowser()
-        browser.setHtml(HELP_HTML)
+        browser.setHtml(load_resource("help.html"))
         browser.setOpenExternalLinks(True)
         layout.addWidget(browser)
 

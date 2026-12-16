@@ -6,7 +6,7 @@ from typing import Any
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from android_connector.adb import get_connected_devices, run_adb
+from android_connector.adb_commands import get_connected_devices, run_adb
 from android_connector.config import DEFAULT_PINNED_PORT
 
 CONNECT_TIMEOUT = 8

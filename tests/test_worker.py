@@ -14,7 +14,7 @@ from android_connector.config import DEFAULT_PINNED_PORT
 @pytest.fixture
 def worker_calls():
     """Capture ConnectWorker signals and patch adb layer + sleeps."""
-    from android_connector import worker
+    from android_connector import workers as worker
 
     captured = {"progress": [], "succeeded": [], "failed": []}
     with (
@@ -26,7 +26,7 @@ def worker_calls():
 
 
 def make_worker(captured, ip="192.168.1.50", port="5555", pin_port=True, pinned="5555", serial=""):
-    from android_connector.worker import ConnectWorker
+    from android_connector.workers import ConnectWorker
 
     w = ConnectWorker(ip, port, pin_port, pinned, preferred_serial=serial)
     w.progress.connect(captured["progress"].append)
@@ -36,7 +36,7 @@ def make_worker(captured, ip="192.168.1.50", port="5555", pin_port=True, pinned=
 
 
 def test_usb_device_is_prioritized(worker_calls):
-    with patch("android_connector.worker.get_connected_devices", return_value=["ABC123", "10.0.0.9:5555"]):
+    with patch("android_connector.workers.get_connected_devices", return_value=["ABC123", "10.0.0.9:5555"]):
         w = make_worker(worker_calls, ip="", port="")
         w.run()
     assert worker_calls["succeeded"] == [("ABC123", "", True)]
@@ -52,8 +52,8 @@ def test_no_usb_and_no_credentials_fails(worker_calls):
 
 
 def test_existing_connection_is_reused_without_connect(worker_calls):
-    with patch("android_connector.worker.get_connected_devices", return_value=["192.168.1.50:5555"]):
-        with patch("android_connector.worker.run_adb") as mock_adb:
+    with patch("android_connector.workers.get_connected_devices", return_value=["192.168.1.50:5555"]):
+        with patch("android_connector.workers.run_adb") as mock_adb:
             mock_adb.return_value = (0, "connected to 192.168.1.50:5555")
             w = make_worker(worker_calls, ip="192.168.1.50", port="5555")
             w.run()
@@ -70,7 +70,7 @@ def test_wifi_connect_success(worker_calls):
         adb_calls.append(args)
         return 0, "connected to 192.168.1.50:41234"
 
-    with patch("android_connector.worker.run_adb", side_effect=fake_adb):
+    with patch("android_connector.workers.run_adb", side_effect=fake_adb):
         w = make_worker(worker_calls, ip="192.168.1.50", port="41234", pin_port=False)
         w.run()
     assert worker_calls["succeeded"] == [("192.168.1.50:41234", "41234", False)]
@@ -78,7 +78,7 @@ def test_wifi_connect_success(worker_calls):
 
 
 def test_wifi_connect_failure_reports_error(worker_calls):
-    with patch("android_connector.worker.run_adb", return_value=(1, "failed to connect")):
+    with patch("android_connector.workers.run_adb", return_value=(1, "failed to connect")):
         w = make_worker(worker_calls, ip="192.168.1.50", port="41234")
         w.run()
     assert worker_calls["succeeded"] == []
@@ -95,7 +95,7 @@ def test_auto_pin_moves_device_to_fixed_port(worker_calls):
             return 0, "connected to " + args[1]
         return 0, "OK"
 
-    with patch("android_connector.worker.run_adb", side_effect=fake_adb):
+    with patch("android_connector.workers.run_adb", side_effect=fake_adb):
         w = make_worker(worker_calls, ip="192.168.1.50", port="41234", pin_port=True, pinned="5555")
         w.run()
 
@@ -115,7 +115,7 @@ def test_pin_failure_falls_back_to_random_port(worker_calls):
             return 1, "cannot switch to TCP/IP mode"
         return 0, "OK"
 
-    with patch("android_connector.worker.run_adb", side_effect=fake_adb):
+    with patch("android_connector.workers.run_adb", side_effect=fake_adb):
         w = make_worker(worker_calls, ip="192.168.1.50", port="41234", pin_port=True, pinned="5555")
         w.run()
     assert worker_calls["succeeded"] == [("192.168.1.50:41234", "41234", False)]
@@ -127,14 +127,14 @@ def test_pinning_disabled_keeps_random_port(worker_calls):
             return 0, "connected to " + args[1]
         return 0, "OK"
 
-    with patch("android_connector.worker.run_adb", side_effect=fake_adb):
+    with patch("android_connector.workers.run_adb", side_effect=fake_adb):
         w = make_worker(worker_calls, ip="192.168.1.50", port="41234", pin_port=False)
         w.run()
     assert worker_calls["succeeded"] == [("192.168.1.50:41234", "41234", False)]
 
 
 def test_preferred_usb_serial_is_used_directly(worker_calls):
-    with patch("android_connector.worker.get_connected_devices", return_value=["ABC123", "10.0.0.9:5555"]):
+    with patch("android_connector.workers.get_connected_devices", return_value=["ABC123", "10.0.0.9:5555"]):
         w = make_worker(worker_calls, serial="10.0.0.9:5555", ip="10.0.0.9", port="5555")
         w.run()
     assert worker_calls["succeeded"] == [("10.0.0.9:5555", "5555", False)]
@@ -147,8 +147,8 @@ def test_preferred_wifi_serial_connects_when_absent(worker_calls):
         adb_calls.append(args)
         return 0, "connected to 10.0.0.9:5555"
 
-    with patch("android_connector.worker.get_connected_devices", return_value=[]):
-        with patch("android_connector.worker.run_adb", side_effect=fake_adb):
+    with patch("android_connector.workers.get_connected_devices", return_value=[]):
+        with patch("android_connector.workers.run_adb", side_effect=fake_adb):
             w = make_worker(worker_calls, serial="10.0.0.9:5555", ip="10.0.0.9", port="5555", pin_port=False)
             w.run()
     assert ["connect", "10.0.0.9:5555"] in adb_calls
@@ -156,7 +156,7 @@ def test_preferred_wifi_serial_connects_when_absent(worker_calls):
 
 
 def test_preferred_gone_usb_serial_fails(worker_calls):
-    with patch("android_connector.worker.get_connected_devices", return_value=[]):
+    with patch("android_connector.workers.get_connected_devices", return_value=[]):
         w = make_worker(worker_calls, serial="ABC123", ip="", port="")
         w.run()
     assert worker_calls["succeeded"] == []
@@ -169,7 +169,7 @@ def test_default_pinned_port_is_5555():
 
 
 def test_adb_command_worker_emits_result(qapp):
-    from android_connector.worker import AdbCommandWorker
+    from android_connector.workers import AdbCommandWorker
 
     results = []
     w = AdbCommandWorker(lambda: (0, "ok"), "test task")
@@ -179,7 +179,7 @@ def test_adb_command_worker_emits_result(qapp):
 
 
 def test_adb_command_worker_emits_error_on_exception(qapp):
-    from android_connector.worker import AdbCommandWorker
+    from android_connector.workers import AdbCommandWorker
 
     def boom():
         raise RuntimeError("kaboom")

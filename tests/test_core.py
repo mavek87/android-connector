@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
-from android_connector.adb import (
+from android_connector.adb_commands import (
     check_system_dependencies,
     get_connected_devices,
     parse_adb_devices,
@@ -176,21 +176,21 @@ def test_run_adb_missing_binary():
 
 def test_get_connected_devices_returns_parsed_serials():
     adb_output = "List of devices attached\nR58M1234567\tdevice\n10.0.0.5:5555\toffline\n"
-    with patch("android_connector.adb.run_adb", return_value=(0, adb_output)):
+    with patch("android_connector.adb_commands.run_adb", return_value=(0, adb_output)):
         assert get_connected_devices() == ["R58M1234567"]
 
 
 def test_get_connected_devices_on_adb_failure():
-    with patch("android_connector.adb.run_adb", return_value=(1, "daemon not running")):
+    with patch("android_connector.adb_commands.run_adb", return_value=(1, "daemon not running")):
         assert get_connected_devices() == []
 
 
 def test_check_system_dependencies():
     with patch(
-        "android_connector.adb.shutil.which",
+        "android_connector.adb_commands.shutil.which",
         side_effect=lambda t: None if t == "scrcpy" else "/usr/bin/adb",
     ):
         assert check_system_dependencies() == ["scrcpy"]
 
-    with patch("android_connector.adb.shutil.which", return_value="/usr/bin/tool"):
+    with patch("android_connector.adb_commands.shutil.which", return_value="/usr/bin/tool"):
         assert check_system_dependencies() == []

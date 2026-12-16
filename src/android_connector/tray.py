@@ -4,7 +4,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
-from android_connector.styles import make_android_tray_icon
+from android_connector.theme import make_android_tray_icon
 
 
 class TrayController(QObject):
