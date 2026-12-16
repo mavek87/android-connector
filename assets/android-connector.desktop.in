@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Android Connector
+Comment=Mirror and control any Android device screen over USB or Wi-Fi (scrcpy)
+Exec=@EXEC_PATH@
+Icon=android-connector
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupWMClass=android-connector
