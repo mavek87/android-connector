@@ -34,10 +34,10 @@ PROFILE_ARGS: dict[str, list[str]] = {
 }
 
 
-def is_valid_port(port: str) -> bool:
-    """Return True if port is a valid unprivileged TCP port (1024-65535)."""
+def is_valid_port(port: str, min_port: int = 1024) -> bool:
+    """Return True if port is a valid TCP port in [min_port, 65535]."""
     val = port.strip()
-    return val.isdigit() and 1024 <= int(val) <= 65535
+    return val.isdigit() and min_port <= int(val) <= 65535
 
 
 def load_config(config_file: Path = CONFIG_FILE) -> dict:

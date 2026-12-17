@@ -42,7 +42,7 @@ class SettingsDialog(QDialog):
             "automatically moved to the new port on your next Wi-Fi connection."
         )
         info.setWordWrap(True)
-        info.setStyleSheet("color: #b8c0cc;")
+        info.setObjectName("hintLabel")
         wifi_layout.addWidget(info)
 
         form = QFormLayout()
@@ -118,7 +118,7 @@ class PairDialog(QDialog):
             "and enter the pairing port and 6-digit code (keep the popup open on the device)."
         )
         info.setWordWrap(True)
-        info.setStyleSheet("color: #b8c0cc;")
+        info.setObjectName("hintLabel")
         layout.addWidget(info)
 
         form = QFormLayout()
@@ -146,6 +146,11 @@ class PairDialog(QDialog):
         if not ip or not port or not code:
             QMessageBox.warning(
                 self, "Missing Fields", "Please fill in IP, pairing port, and 6-digit code."
+            )
+            return
+        if not is_valid_port(port, min_port=1):
+            QMessageBox.warning(
+                self, "Invalid Port", "Please enter a valid pairing port between 1 and 65535."
             )
             return
         self.accept()

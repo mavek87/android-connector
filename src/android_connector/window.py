@@ -159,7 +159,7 @@ class AndroidConnector(QWidget):
         )
         self.notice_label.setWordWrap(True)
         self.notice_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.notice_label.setStyleSheet("color: #ffd580; background: transparent;")
+        self.notice_label.setObjectName("noticeLabel")
         nb_layout.addWidget(self.notice_label)
         self.notice_banner.hide()
         root.addWidget(self.notice_banner)
@@ -232,11 +232,21 @@ class AndroidConnector(QWidget):
             self.pending_restart = True
             self.update_ui_state()
 
+    def _wait_workers(self, timeout_ms: int = 1000):
+        """Wait briefly for active background QThreads before destroying the window."""
+        workers = list(self._task_workers)
+        if self.worker is not None:
+            workers.append(self.worker)
+        for w in workers:
+            if w.isRunning():
+                w.wait(timeout_ms)
+
     def quit_app(self):
         self._force_quit = True
         self.save_current_config()
         if self.is_running():
             self.stop_scrcpy()
+        self._wait_workers()
         self.tray.hide()
         QApplication.quit()
 
@@ -267,7 +277,9 @@ class AndroidConnector(QWidget):
         return self.session.is_running()
 
     def sync_tray_state(self):
-        self.tray.set_running(self.is_running(), self.active_serial)
+        self.tray.set_running(
+            self.is_running(), self.active_serial, connecting=self._connecting
+        )
         self.tray.set_toggles(
             self.opts.audio_cb.isChecked(),
             self.opts.keep_awake_cb.isChecked(),
@@ -416,6 +428,8 @@ class AndroidConnector(QWidget):
         self._on_tray_toggle(self.opts.keep_awake_cb, checked)
 
     def on_tray_start_stop(self):
+        if self._connecting:
+            return
         if self.is_running():
             self.stop_scrcpy()
         else:
@@ -443,12 +457,19 @@ class AndroidConnector(QWidget):
             self.pin_port,
             self.pinned_port,
             preferred_serial="" if preferred in (None, "auto") else preferred,
+            parent=self,
         )
         self.worker.progress.connect(lambda msg: self.status_label.setText(f"🟡 {msg}"))
         self.worker.succeeded.connect(self.on_connected)
         self.worker.failed.connect(self.on_connect_failed)
+        self.worker.finished.connect(self._on_connect_worker_finished)
         self.worker.start()
         self.update_ui_state()
+
+    def _on_connect_worker_finished(self):
+        if self.worker is not None:
+            self.worker.deleteLater()
+            self.worker = None
 
     def on_connected(self, serial: str, final_port: str, via_usb: bool):
         self._connecting = False
@@ -494,11 +515,7 @@ class AndroidConnector(QWidget):
         if self.is_running():
             if self.opts.show_touches_cb.isChecked():
                 # Reset the overlay on the device so it doesn't stay orphaned
-                self.spawn_adb(
-                    ["-s", self.active_serial, "shell", "settings",
-                     "put", "system", "show_touches", "0"],
-                    timeout=3,
-                )
+                self.set_device_setting("show_touches", "0")
             self.session.stop()
 
     def on_scrcpy_finished(self, exit_code: int, output: str):
@@ -509,6 +526,7 @@ class AndroidConnector(QWidget):
             self.start_connection()
             return
 
+        self.active_serial = None
         self.pending_restart = False
         if exit_code == 0 or "WARN: Device disconnected" in output:
             if "WARN: Device disconnected" in output:
@@ -529,5 +547,6 @@ class AndroidConnector(QWidget):
             return
         if self.is_running():
             self.stop_scrcpy()
+        self._wait_workers()
         self.tray.hide()
         event.accept()

@@ -84,13 +84,17 @@ class TrayController(QObject):
 
     # ----------------------------------------------------------------- state
 
-    def set_running(self, running: bool, serial: str | None):
+    def set_running(self, running: bool, serial: str | None, connecting: bool = False):
         self.tray.setIcon(make_android_tray_icon(active=running))
         self.tray.setToolTip(
             f"Android Connector — Connected ({serial})" if running else "Android Connector — Idle"
         )
         self.wake_act.setEnabled(running and bool(serial))
-        self.start_stop_act.setText("⏹ Stop Screen" if running else "▶ Start Screen")
+        self.start_stop_act.setEnabled(not connecting)
+        if connecting:
+            self.start_stop_act.setText("⏳ Connecting...")
+        else:
+            self.start_stop_act.setText("⏹ Stop Screen" if running else "▶ Start Screen")
 
     def set_toggles(self, audio: bool, awake: bool, touches: bool):
         self.audio_act.setChecked(audio)

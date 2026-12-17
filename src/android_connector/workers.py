@@ -12,7 +12,7 @@ from android_connector.config import DEFAULT_PINNED_PORT
 CONNECT_TIMEOUT = 8
 
 
-def adb_connect(target: str) -> tuple[int, str]:
+def adb_connect(target: str) -> tuple[bool, str]:
     """Run `adb connect` and treat both success wordings as OK."""
     code, out = run_adb(["connect", target], timeout=CONNECT_TIMEOUT)
     low = out.lower()
@@ -34,8 +34,9 @@ class ConnectWorker(QThread):
         pin_port: bool,
         pinned_port: str,
         preferred_serial: str = "",
+        parent=None,
     ):
-        super().__init__()
+        super().__init__(parent)
         self.ip = ip.strip()
         self.port = port.strip()
         self.pin_port = pin_port

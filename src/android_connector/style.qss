@@ -119,3 +119,10 @@ QFrame#statusBar {
     border-radius: 6px;
     padding: 6px 10px;
 }
+QLabel#hintLabel {
+    color: #b8c0cc;
+}
+QLabel#noticeLabel {
+    color: #ffd580;
+    background: transparent;
+}
