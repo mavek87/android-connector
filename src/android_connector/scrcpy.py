@@ -47,6 +47,9 @@ class ScrcpySession(QObject):
                 self._output.append(chunk)
 
     def _on_error(self, err):
+        if self._process is not None and self._process.state() == QProcess.ProcessState.NotRunning:
+            self._process.deleteLater()
+            self._process = None
         self.error_occurred.emit(f"Failed to start scrcpy ({err})")
 
     def _on_finished(self, exit_code, _exit_status):

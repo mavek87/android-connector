@@ -51,6 +51,16 @@ def test_no_usb_and_no_credentials_fails(worker_calls):
     assert "IP" in worker_calls["failed"][0]
 
 
+def test_invalid_wifi_port_fails_without_calling_adb(worker_calls):
+    with patch("android_connector.workers.run_adb") as mock_adb:
+        w = make_worker(worker_calls, ip="192.168.1.50", port="abc")
+        w.run()
+    mock_adb.assert_not_called()
+    assert worker_calls["succeeded"] == []
+    assert len(worker_calls["failed"]) == 1
+    assert "port" in worker_calls["failed"][0].lower()
+
+
 def test_existing_connection_is_reused_without_connect(worker_calls):
     with patch("android_connector.workers.get_connected_devices", return_value=["192.168.1.50:5555"]):
         with patch("android_connector.workers.run_adb") as mock_adb:

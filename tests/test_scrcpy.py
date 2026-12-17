@@ -50,3 +50,15 @@ def test_session_stop_terminates_running_process(qapp):
     session.stop(grace_ms=500)
     assert wait_for(qapp, lambda: bool(results))
     assert not session.is_running()
+
+
+def test_session_missing_program_emits_error_and_cleans_up(qapp):
+    from android_connector.scrcpy import ScrcpySession
+
+    session = ScrcpySession()
+    errors = []
+    session.error_occurred.connect(errors.append)
+    session.start(["--version"], program="/nonexistent/binary/scrcpy-missing")
+    assert wait_for(qapp, lambda: bool(errors))
+    assert not session.is_running()
+    assert session._process is None

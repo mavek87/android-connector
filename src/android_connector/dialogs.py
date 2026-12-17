@@ -63,7 +63,7 @@ class SettingsDialog(QDialog):
 
         app_group = QGroupBox("Window Behavior")
         app_layout = QVBoxLayout(app_group)
-        self.hide_to_tray_cb = QCheckBox("Hide panel to system tray on start")
+        self.hide_to_tray_cb = QCheckBox("Hide panel to system tray on start and when mirroring")
         self.hide_to_tray_cb.setChecked(hide_to_tray)
         app_layout.addWidget(self.hide_to_tray_cb)
         layout.addWidget(app_group)

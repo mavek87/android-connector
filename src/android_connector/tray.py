@@ -22,7 +22,9 @@ class TrayController(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.tray = QSystemTrayIcon(make_android_tray_icon(active=False), parent)
+        self._icon_idle = make_android_tray_icon(active=False)
+        self._icon_active = make_android_tray_icon(active=True)
+        self.tray = QSystemTrayIcon(self._icon_idle, parent)
         self.tray.setToolTip("Android Connector — Ready")
         self._build_menu()
         self.tray.activated.connect(self._on_activated)
@@ -85,7 +87,7 @@ class TrayController(QObject):
     # ----------------------------------------------------------------- state
 
     def set_running(self, running: bool, serial: str | None, connecting: bool = False):
-        self.tray.setIcon(make_android_tray_icon(active=running))
+        self.tray.setIcon(self._icon_active if running else self._icon_idle)
         self.tray.setToolTip(
             f"Android Connector — Connected ({serial})" if running else "Android Connector — Idle"
         )

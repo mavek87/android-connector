@@ -53,10 +53,21 @@ def test_load_and_save_config(tmp_path: Path):
     assert reloaded["profile"] == "wifi_light"
 
 
-def test_load_corrupt_config_falls_back_to_defaults(tmp_path: Path):
+def test_load_corrupt_config_falls_back_to_defaults(tmp_path: Path, caplog):
     cfg_file = tmp_path / "config.json"
     cfg_file.write_text("{not valid json", encoding="utf-8")
-    assert load_config(cfg_file) == DEFAULT_CONFIG
+    with caplog.at_level("WARNING", logger="android_connector.config"):
+        assert load_config(cfg_file) == DEFAULT_CONFIG
+    assert "Failed to load config" in caplog.text
+
+
+def test_save_config_logs_warning_on_error(tmp_path: Path, caplog):
+    # Point config_file at a directory so write_text raises IsADirectoryError
+    bad_target = tmp_path / "dir_not_file"
+    bad_target.mkdir()
+    with caplog.at_level("WARNING", logger="android_connector.config"):
+        save_config(DEFAULT_CONFIG, bad_target)
+    assert "Failed to save config" in caplog.text
 
 
 def test_build_scrcpy_args_profiles_and_flags():

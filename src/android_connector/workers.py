@@ -7,7 +7,7 @@ from typing import Any
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from android_connector.adb_commands import get_connected_devices, run_adb
-from android_connector.config import DEFAULT_PINNED_PORT
+from android_connector.config import DEFAULT_PINNED_PORT, is_valid_port
 
 CONNECT_TIMEOUT = 8
 
@@ -59,6 +59,9 @@ class ConnectWorker(QThread):
 
         if not self.ip or not self.port:
             self.failed.emit("Enter the device IP and Port (or connect it via USB cable).")
+            return
+        if not is_valid_port(self.port, min_port=1):
+            self.failed.emit("Enter a valid Wi-Fi port between 1 and 65535.")
             return
 
         self._connect_wifi(devices)

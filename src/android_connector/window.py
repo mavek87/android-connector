@@ -1,5 +1,6 @@
 """Main window controller: wires session state, panels, tray, and scrcpy lifecycle."""
 
+import logging
 from functools import partial
 
 from PyQt6.QtCore import Qt, QTimer
@@ -66,19 +67,23 @@ class AndroidConnector(QWidget):
 
     # ------------------------------------------------------------------ infra
 
-    def spawn_task(self, task, description: str = "", on_result=None) -> AdbCommandWorker:
+    def spawn_task(self, task, description: str = "", on_result=None, on_error=None) -> AdbCommandWorker:
         """Run a blocking callable on a worker thread and keep a reference alive."""
         worker = AdbCommandWorker(task, description, self)
         if on_result is not None:
             worker.result_ready.connect(on_result)
+        worker.error.connect(on_error if on_error is not None else self._on_task_error)
         worker.finished.connect(partial(self._task_workers.discard, worker))
         self._task_workers.add(worker)
         worker.start()
         return worker
 
-    def spawn_adb(self, args: list[str], timeout: int = 4, on_result=None) -> AdbCommandWorker:
+    def _on_task_error(self, msg: str):
+        logging.getLogger(__name__).warning("Background task failed: %s", msg)
+
+    def spawn_adb(self, args: list[str], timeout: int = 4, on_result=None, on_error=None) -> AdbCommandWorker:
         """Run a single adb command off the GUI thread."""
-        return self.spawn_task(lambda: run_adb(args, timeout=timeout), on_result=on_result)
+        return self.spawn_task(lambda: run_adb(args, timeout=timeout), on_result=on_result, on_error=on_error)
 
     def set_device_setting(self, key: str, value: str):
         """Apply an adb system setting on the active device."""
@@ -164,12 +169,10 @@ class AndroidConnector(QWidget):
         self.notice_banner.hide()
         root.addWidget(self.notice_banner)
 
-        live_row = QHBoxLayout()
         self.wake_btn = QPushButton("☀ Wake Screen")
         self.wake_btn.setToolTip("Immediately wake the Android screen if it went to sleep")
         self.wake_btn.clicked.connect(self.wake_screen)
-        live_row.addWidget(self.wake_btn)
-        root.addLayout(live_row)
+        root.addWidget(self.wake_btn)
 
         btn_row = QHBoxLayout()
         self.start_btn = QPushButton("▶ Start Screen")
@@ -189,8 +192,8 @@ class AndroidConnector(QWidget):
         self.tray.activate_requested.connect(self.toggle_panel)
         self.tray.settings_requested.connect(self.open_settings_dialog)
         self.tray.help_requested.connect(self.open_help_dialog)
-        self.tray.audio_toggled.connect(self.on_tray_audio_toggled)
-        self.tray.awake_toggled.connect(self.on_tray_awake_toggled)
+        self.tray.audio_toggled.connect(partial(self._on_tray_toggle, self.opts.audio_cb))
+        self.tray.awake_toggled.connect(partial(self._on_tray_toggle, self.opts.keep_awake_cb))
         self.tray.touches_toggled.connect(lambda checked: self.opts.show_touches_cb.setChecked(checked))
         self.tray.wake_requested.connect(self.wake_screen)
         self.tray.start_stop_requested.connect(self.on_tray_start_stop)
@@ -241,13 +244,17 @@ class AndroidConnector(QWidget):
             if w.isRunning():
                 w.wait(timeout_ms)
 
-    def quit_app(self):
-        self._force_quit = True
+    def _shutdown(self):
+        """Persist config, stop active mirroring, wait for workers, and hide tray."""
         self.save_current_config()
         if self.is_running():
             self.stop_scrcpy()
         self._wait_workers()
         self.tray.hide()
+
+    def quit_app(self):
+        self._force_quit = True
+        self._shutdown()
         QApplication.quit()
 
     # --------------------------------------------------------------- config
@@ -308,9 +315,8 @@ class AndroidConnector(QWidget):
         self.start_btn.setText(label)
         self.notice_banner.setVisible(restart_needed)
 
-        for btn in (self.start_btn, self.stop_btn):
-            btn.style().unpolish(btn)
-            btn.style().polish(btn)
+        self.start_btn.style().unpolish(self.start_btn)
+        self.start_btn.style().polish(self.start_btn)
 
         self.sync_tray_state()
 
@@ -382,9 +388,12 @@ class AndroidConnector(QWidget):
         self._pairing = True
         self.update_ui_state()
         self.status_label.setText("🟡 Pairing device...")
-        worker = self.spawn_adb(["pair", f"{ip}:{port}", code], timeout=10)
-        worker.result_ready.connect(partial(self._on_pair_done, ip))
-        worker.error.connect(self._on_pair_error)
+        self.spawn_adb(
+            ["pair", f"{ip}:{port}", code],
+            timeout=10,
+            on_result=partial(self._on_pair_done, ip),
+            on_error=self._on_pair_error,
+        )
 
     def _on_pair_done(self, ip: str, result):
         self._pairing = False
@@ -420,12 +429,6 @@ class AndroidConnector(QWidget):
             self._restarting = True
             self.pending_restart = False
             self.stop_scrcpy()
-
-    def on_tray_audio_toggled(self, checked: bool):
-        self._on_tray_toggle(self.opts.audio_cb, checked)
-
-    def on_tray_awake_toggled(self, checked: bool):
-        self._on_tray_toggle(self.opts.keep_awake_cb, checked)
 
     def on_tray_start_stop(self):
         if self._connecting:
@@ -506,14 +509,16 @@ class AndroidConnector(QWidget):
             self.hide()
 
     def _on_scrcpy_error(self, msg: str):
-        if not self._restarting:
-            self.status_label.setText(f"🔴 {msg}")
-            self.show_panel()
-            self.update_ui_state()
+        self._restarting = False
+        self.active_serial = None
+        self.pending_restart = False
+        self.status_label.setText(f"🔴 {msg}")
+        self.show_panel()
+        self.update_ui_state()
 
     def stop_scrcpy(self):
         if self.is_running():
-            if self.opts.show_touches_cb.isChecked():
+            if not self._restarting and self.opts.show_touches_cb.isChecked():
                 # Reset the overlay on the device so it doesn't stay orphaned
                 self.set_device_setting("show_touches", "0")
             self.session.stop()
@@ -540,13 +545,10 @@ class AndroidConnector(QWidget):
         self.update_ui_state()
 
     def closeEvent(self, event):
-        self.save_current_config()
         if not self._force_quit and self.tray.tray.isVisible():
+            self.save_current_config()
             event.ignore()
             self.hide()
             return
-        if self.is_running():
-            self.stop_scrcpy()
-        self._wait_workers()
-        self.tray.hide()
+        self._shutdown()
         event.accept()

@@ -1,7 +1,10 @@
 """Configuration management, validation, and scrcpy argument builder."""
 
 import json
+import logging
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 CONFIG_DIR = Path.home() / ".config" / "android-connector"
 CONFIG_FILE = CONFIG_DIR / "config.json"
@@ -48,8 +51,8 @@ def load_config(config_file: Path = CONFIG_FILE) -> dict:
             data = json.loads(config_file.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 cfg.update(data)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to load config from %s: %s", config_file, exc)
     return cfg
 
 
@@ -58,8 +61,8 @@ def save_config(cfg: dict, config_file: Path = CONFIG_FILE) -> None:
     try:
         config_file.parent.mkdir(parents=True, exist_ok=True)
         config_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to save config to %s: %s", config_file, exc)
 
 
 def build_scrcpy_args(
