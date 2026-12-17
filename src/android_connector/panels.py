@@ -37,6 +37,7 @@ class ConnectionPanel(QGroupBox):
         self.device_combo.currentIndexChanged.connect(self.device_changed.emit)
         row_dev.addWidget(self.device_combo, 1)
         self.refresh_btn = QPushButton("↻")
+        self.refresh_btn.setObjectName("iconBtn")
         self.refresh_btn.setFixedWidth(36)
         self.refresh_btn.setToolTip("Refresh connected device list")
         self.refresh_btn.clicked.connect(self.refresh_requested.emit)

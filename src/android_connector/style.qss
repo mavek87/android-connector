@@ -72,6 +72,10 @@ QPushButton:disabled {
     color: #6c7280;
     border-color: #323540;
 }
+QPushButton#iconBtn {
+    padding: 6px;
+    font-size: 16px;
+}
 QPushButton#primaryBtn {
     background-color: #2f7cf6;
     border-color: #2f7cf6;
